@@ -1,0 +1,133 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>World Wars: Nations at War</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:#060b16;color:#e6edf7;overflow:hidden;height:100vh}
+.hidden{display:none!important}.screen{height:100vh}
+.center{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:radial-gradient(circle at 50% 20%,#14305a,#060b16 70%)}
+h1{margin:0;font-size:clamp(28px,6vw,54px);letter-spacing:3px;background:linear-gradient(90deg,#ffd24d,#ff6a4d);-webkit-background-clip:text;color:transparent}
+.card{background:#0f1a2e;border:1px solid #23375c;border-radius:14px;padding:16px;width:min(440px,94vw);box-shadow:0 10px 40px #0008}
+input,select{width:100%;padding:10px;margin:5px 0;border-radius:8px;border:1px solid #2b4372;background:#08101f;color:#fff;font-size:15px}
+button{cursor:pointer;border:0;border-radius:8px;padding:9px 12px;background:linear-gradient(#2f6bff,#1f49c2);color:#fff;font-weight:600;margin:2px}
+button:hover{filter:brightness(1.2)}button:disabled{opacity:.4;cursor:not-allowed}button.red{background:linear-gradient(#ff5a4d,#b02a20)}button.gold{background:linear-gradient(#ffcf4d,#c48a00);color:#111}button.gray{background:#2a3a5a}
+#lobby{overflow:auto;padding:16px;background:radial-gradient(circle at 50% 0,#14305a,#060b16 70%)}
+.wrap{max-width:1000px;margin:auto;display:grid;gap:14px;grid-template-columns:1fr 1fr}@media(max-width:800px){.wrap{grid-template-columns:1fr}}
+.wrap .card{width:auto}.code{font-size:30px;letter-spacing:6px;color:#ffd24d;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.nat{background:#13233f;border:1px solid #2b4372}.nat.mine{outline:2px solid #ffd24d}.nat.taken{opacity:.5}
+#game{display:flex}#mapwrap{flex:1;position:relative;min-width:0}#map{width:100%;height:100%;display:block}
+#panel{width:360px;overflow:auto;background:#0b1424;border-left:1px solid #23375c;padding:10px}
+@media(max-width:900px){#game{flex-direction:column}#panel{width:100%;height:55%;border-left:0;border-top:1px solid #23375c}#mapwrap{height:45%}}
+.box{background:#101c33;border:1px solid #22365c;border-radius:10px;padding:8px;margin-bottom:8px}.box h3{margin:0 0 6px;font-size:14px;color:#ffd24d}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;text-align:center;font-size:13px}.stat b{display:block;font-size:17px}
+.row{display:flex;flex-wrap:wrap}.log{font-size:12px;max-height:120px;overflow:auto;color:#aab8d4}
+.country{cursor:pointer;transition:fill .4s}.country:hover{filter:brightness(1.5)}
+@keyframes pulse{0%{r:3;opacity:1}100%{r:14;opacity:0}}.dot{animation:pulse 2s infinite}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#ff5a4d;padding:10px 18px;border-radius:10px;opacity:0;transition:.3s;pointer-events:none;z-index:9}
+#hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:#8aa0c8}
+</style></head><body>
+<div id="landing" class="screen center"><h1>WORLD WARS</h1><div style="color:#9db3dd">Command a nation. Forge alliances. Rule the world.</div>
+<div class="card"><input id="name" maxlength="16" placeholder="Your commander name">
+<button class="gold" id="create" style="width:100%">Create Room</button><hr style="border-color:#23375c">
+<input id="codein" maxlength="10" inputmode="numeric" placeholder="10-digit room password"><button id="join" style="width:100%">Join Room</button></div></div>
+
+<div id="lobby" class="screen hidden"><div class="wrap">
+<div class="card"><div>Room password (share it)</div><div class="code" id="lcode"></div><button class="gray" id="copy">Copy</button>
+<h3>Players</h3><div id="plist"></div><button class="gold" id="start" style="width:100%">Start Game (host)</button></div>
+<div class="card"><h3>Choose your nation (you can change anytime)</h3><div class="grid" id="ngrid"></div></div>
+<div class="card" style="grid-column:1/-1"><h3>🧩 Create an Addon (custom weapon, economy or defense)</h3>
+<div class="row"><input id="an" placeholder="Addon name" style="flex:2"><select id="ak" style="flex:1"><option value="weapon">Weapon (attack power)</option><option value="economy">Economy (income)</option><option value="defense">Defense (immunity)</option></select>
+<input id="ac" type="number" placeholder="Cost 50-5000" style="flex:1"><input id="ap" type="number" placeholder="Power 1-50" style="flex:1"><button id="aadd">Add</button></div><div id="alist" style="font-size:13px;color:#aab8d4"></div></div></div></div>
+
+<div id="game" class="screen hidden"><div id="mapwrap"><svg id="map"></svg><div id="hint">Click a country to select it</div></div>
+<aside id="panel"><div class="box"><h3 id="me">Your nation</h3><div class="stat" id="stats"></div></div>
+<div class="box"><h3>Build</h3><div class="row" id="build"></div><button class="gray" onclick="act({type:'research'})">Research immunity +2 (100)</button></div>
+<div class="box"><h3 id="tt">Selected nation</h3><div id="target" style="font-size:13px"></div></div>
+<div class="box"><h3>🧩 Addons</h3><div id="addons" style="font-size:13px"></div><button class="gray" id="gadd">+ Create addon</button></div>
+<div class="box"><h3>Leaderboard</h3><div id="lb" style="font-size:13px"></div></div>
+<div class="box"><h3>Events</h3><div class="log" id="log"></div></div></aside></div>
+<div id="toast"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),socket=io();
+let S=null,pid=localStorage.pid,code=localStorage.code,sel=null,feats=[],proj=null,pathG=null,fxG=null,dotG=null,mapReady=false;
+const COL=['#ff4d4d','#4dd2ff','#ffd24d','#7dff4d','#c04dff','#ff914d','#4dffb8','#ff4da6','#9aa7ff','#d6ff4d'];
+const CEN={840:[-98,39],643:[90,60],250:[2.5,46.5],124:[-100,58],156:[103,35],76:[-52,-10],36:[134,-25],360:[115,-2],392:[138,37]};
+const ICON={ships:'🚢',tanks:'🛡️',jets:'✈️'};
+function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,2400)}
+function enter(ev,d){socket.emit(ev,d,r=>{if(!r||!r.ok)return toast(r&&r.err||'Error');pid=r.pid;code=r.code;localStorage.pid=pid;localStorage.code=code;localStorage.name=d.name||''})}
+$('#create').onclick=()=>enter('create',{name:$('#name').value});
+$('#join').onclick=()=>{const c=$('#codein').value.trim();if(!/^\d{10}$/.test(c))return toast('Password must be 10 digits');enter('join',{name:$('#name').value,code:c})};
+$('#copy').onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(S.code);toast('Copied!')};
+$('#start').onclick=()=>socket.emit('start',{},r=>!r.ok&&toast(r.err));
+$('#aadd').onclick=()=>socket.emit('addon',{name:$('#an').value,kind:$('#ak').value,cost:$('#ac').value,power:$('#ap').value},r=>r.ok?(toast('Addon created!'),['#an','#ac','#ap'].forEach(i=>$(i).value='')):toast(r.err));
+$('#gadd').onclick=()=>{const n=prompt('Addon name'),k=prompt('Type: weapon, economy or defense','weapon'),c=prompt('Cost (50-5000)','300'),p=prompt('Power (1-50)','10');if(n)socket.emit('addon',{name:n,kind:k,cost:c,power:p},r=>!r.ok&&toast(r.err))};
+socket.on('connect',()=>{if(pid&&code)socket.emit('join',{code,pid,name:localStorage.name},r=>{if(!r.ok){localStorage.removeItem('code');code=null}})});
+socket.on('state',s=>{S=s;render()});
+function act(m){socket.emit('act',m,r=>!r.ok&&toast(r.err))}
+const mine=()=>S.nations.find(n=>n.owner===pid),pname=id=>(S.players.find(p=>p.id===id)||{}).name||'';
+const pcol=id=>COL[Math.max(0,S.players.findIndex(p=>p.id===id))%COL.length];
+const allied=(a,b)=>S.allies.includes([a,b].sort((x,y)=>x-y).join('-'));
+function show(id){['landing','lobby','game'].forEach(x=>$('#'+x).classList.toggle('hidden',x!==id))}
+function render(){
+ if(!S.started){show('lobby');$('#lcode').textContent=S.code;
+  $('#plist').innerHTML='';S.players.forEach(p=>{const n=S.nations.find(x=>x.owner===p.id),d=document.createElement('div');d.style.color=pcol(p.id);d.textContent=(p.online?'● ':'○ ')+p.name+(p.id===S.host?' (host)':'')+(n?' — '+n.name:'');$('#plist').appendChild(d)});
+  $('#start').style.display=S.host===pid?'':'none';
+  $('#ngrid').innerHTML='';S.nations.forEach(n=>{const b=document.createElement('button'),m=n.owner===pid;b.className='nat'+(m?' mine':'')+(n.owner&&!m?' taken':'');b.disabled=!!n.owner&&!m;
+   b.innerHTML=`<b>${n.name}</b><br><small>💰${n.wealth} 🚢${n.ships} 🛡️${n.tanks} ✈️${n.jets} ⛨${n.immunity}%</small>`;b.onclick=()=>socket.emit('pick',{nation:n.id},r=>!r.ok&&toast(r.err));$('#ngrid').appendChild(b)});
+  $('#alist').textContent=S.addons.map(a=>`${a.name} [${a.kind} ${a.power}, cost ${a.cost}] by ${a.author}`).join(' • ');
+  return}
+ show('game');if(!mapReady){mapReady=true;loadMap()}
+ const m=mine();$('#me').textContent=m?`${m.name} — ${pname(pid)}`:'Spectating — pick a nation from the map';
+ $('#stats').innerHTML=m?`<div>💰<b>${m.wealth}</b>Wealth</div><div>⛨<b>${m.immunity}%</b>Immunity</div><div>⚔️<b>${m.power}</b>Attack</div><div>🚢<b>${m.ships}</b>Ships</div><div>🛡️<b>${m.tanks}</b>Tanks</div><div>✈️<b>${m.jets}</b>Jets</div>`:'';
+ const items=[['ship','🚢 Ship',120],['tank','🛡️ Tank',60],['jet','✈️ Jet',150],['factory','🏭 Factory',200],...S.addons.map(a=>[a.id,'🧩 '+a.name,a.cost])];
+ $('#build').innerHTML='';items.forEach(([id,l,c])=>{const b=document.createElement('button');b.textContent=`${l} (${c})`;b.onclick=()=>act({type:'build',item:id,qty:1});$('#build').appendChild(b)});
+ $('#addons').textContent=S.addons.length?S.addons.map(a=>`${a.name}: ${a.kind} +${a.power}`+(m&&m.addons[a.id]?` (you own ${m.addons[a.id]})`:'')).join(' | '):'None yet. Create your own!';
+ renderTarget();
+ $('#lb').innerHTML=S.nations.filter(n=>n.owner).sort((a,b)=>b.wealth+b.power*10-a.wealth-a.power*10).map(n=>`<div style="color:${pcol(n.owner)}">${n.name} (${pname(n.owner)}) 💰${n.wealth} ⚔️${n.power}</div>`).join('');
+ $('#log').innerHTML='';S.log.slice().reverse().forEach(t=>{const d=document.createElement('div');d.textContent=t;$('#log').appendChild(d)});
+ paint()}
+function renderTarget(){
+ const t=S.nations.find(n=>n.id===sel),m=mine(),box=$('#target');
+ if(!t){box.textContent='Click a highlighted nation on the map.';$('#tt').textContent='Selected nation';return}
+ $('#tt').textContent=t.name;const own=t.owner?pname(t.owner):'AI-controlled (free)';
+ let h=`<div>Ruler: ${own}</div><div>💰${t.wealth} ⚔️${t.power} ⛨${t.immunity}% 🚢${t.ships} 🛡️${t.tanks} ✈️${t.jets}</div>`;
+ if(m&&m.id!==t.id){const al=allied(m.id,t.id);h+=al?'<div style="color:#7dff4d">🤝 Allied</div>':'';
+  h+='<div class="row">'+(al?`<button class="gray" id="b1">Break alliance</button>`:`<button class="red" id="a1">⚔️ Attack</button><button id="b2">🤝 Ally / Accept</button>`)+`<button class="gold" id="s1">Send 100 💰</button>`+(al?['ships','tanks','jets'].map(k=>`<button class="gray" data-u="${k}">Send ${ICON[k]}</button>`).join(''):'')+'</div>';
+  if(S.props.includes(`${t.id}>${m.id}`))h+='<div style="color:#ffd24d">They proposed an alliance to you!</div>'}
+ else if(!m){h+=`<button class="gold" id="c1">Choose ${t.name}</button>`}
+ box.innerHTML=h;const g=i=>box.querySelector(i);
+ g('#a1')&&(g('#a1').onclick=()=>act({type:'attack',to:t.id}));g('#b1')&&(g('#b1').onclick=()=>act({type:'break',to:t.id}));g('#b2')&&(g('#b2').onclick=()=>act({type:'ally',to:t.id}));
+ g('#s1')&&(g('#s1').onclick=()=>act({type:'aid',to:t.id,item:'wealth'}));g('#c1')&&(g('#c1').onclick=()=>socket.emit('pick',{nation:t.id},r=>!r.ok&&toast(r.err)));
+ box.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>act({type:'aid',to:t.id,item:b.dataset.u}))}
+async function loadMap(){
+ try{const w=await (await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json')).json();
+  feats=topojson.feature(w,w.objects.countries).features.filter(f=>f.properties.name!=='Antarctica');drawMap();addEventListener('resize',drawMap)}
+ catch(e){toast('Map failed to load. Check your internet and refresh.');mapReady=false}}
+function drawMap(){
+ const el=$('#mapwrap'),W=el.clientWidth,H=el.clientHeight,svg=d3.select('#map').attr('viewBox',`0 0 ${W} ${H}`);svg.selectAll('*').remove();
+ proj=d3.geoNaturalEarth1().fitExtent([[6,6],[W-6,H-6]],{type:'Sphere'});const path=d3.geoPath(proj);
+ svg.html(`<defs><radialGradient id="oc" cx="50%" cy="40%"><stop offset="0" stop-color="#1b4b86"/><stop offset="1" stop-color="#071a33"/></radialGradient><filter id="gl"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`);
+ svg.append('path').datum({type:'Sphere'}).attr('d',path).attr('fill','url(#oc)').attr('stroke','#3b6db3');
+ svg.append('path').datum(d3.geoGraticule10()).attr('d',path).attr('fill','none').attr('stroke','#ffffff14');
+ pathG=svg.append('g');fxG=svg.append('g').attr('filter','url(#gl)');dotG=svg.append('g');
+ pathG.selectAll('path').data(feats).join('path').attr('class','country').attr('d',path).attr('stroke','#050b16').attr('stroke-width',.5)
+  .on('click',(e,d)=>{const id=Number(d.id);if(S&&S.nations.some(n=>n.id===id)){sel=id;renderTarget();paint()}else toast(d.properties.name+' is neutral (not playable)')})
+  .append('title').text(d=>d.properties.name);
+ paint()}
+function cen(id){const f=feats.find(x=>Number(x.id)===id);return proj(CEN[id]||d3.geoCentroid(f))}
+function paint(){
+ if(!pathG||!S)return;const nm={};S.nations.forEach(n=>nm[n.id]=n);
+ pathG.selectAll('path').attr('fill',d=>{const n=nm[Number(d.id)];return n?(n.owner?pcol(n.owner):'#4a5d82'):'#1d2a40'})
+  .attr('stroke',d=>Number(d.id)===sel?'#ffd24d':'#050b16').attr('stroke-width',d=>Number(d.id)===sel?2:.5);
+ const pts=S.nations.filter(n=>n.owner).map(n=>({n,p:cen(n.id)}));
+ dotG.selectAll('*').remove();pts.forEach(({n,p})=>{dotG.append('circle').attr('cx',p[0]).attr('cy',p[1]).attr('r',3).attr('fill','#fff');
+  dotG.append('circle').attr('class','dot').attr('cx',p[0]).attr('cy',p[1]).attr('fill','none').attr('stroke',pcol(n.owner)).attr('stroke-width',2)})}
+socket.on('fx',({from,to,win})=>{
+ if(!proj||!fxG)return;const a=cen(from),b=cen(to),mx=(a[0]+b[0])/2,my=Math.min(a[1],b[1])-Math.hypot(a[0]-b[0],a[1]-b[1])*.3;
+ const p=fxG.append('path').attr('d',`M${a} Q${mx},${my} ${b}`).attr('fill','none').attr('stroke',win?'#ffd24d':'#4dd2ff').attr('stroke-width',2).attr('stroke-dasharray','6 4');
+ const len=p.node().getTotalLength(),ic=fxG.append('text').text(win?'🚀':'🛡️').attr('font-size',18).attr('text-anchor','middle');
+ ic.transition().duration(1400).ease(d3.easeLinear).attrTween('transform',()=>t=>{const q=p.node().getPointAtLength(t*len);return`translate(${q.x},${q.y})`})
+  .on('end',()=>{ic.remove();fxG.append('circle').attr('cx',b[0]).attr('cy',b[1]).attr('r',2).attr('fill',win?'#ff6a4d':'#4dd2ff').transition().duration(900).attr('r',30).attr('opacity',0).remove();p.transition().duration(600).attr('opacity',0).remove()})});
+</script></body></html>
